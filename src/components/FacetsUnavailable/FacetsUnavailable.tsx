@@ -17,7 +17,7 @@ export default function FacetsUnavailable({ status }: Props) {
 
   return (
     <Alert variant="warning" className="small py-2" role="status">
-      Filters and charts for these works couldn&apos;t be loaded.{' '}
+      Some filters and the charts for these works couldn&apos;t be loaded.{' '}
       <Button
         variant="link"
         size="sm"
