@@ -1,0 +1,114 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DoiNotFoundError, fetchDoi } from './doiQuery'
+
+const DOI = '10.15771/0949-8214_2003_1_1'
+
+function work(attributes: Record<string, unknown> = {}) {
+  return {
+    id: DOI,
+    type: 'dois',
+    attributes: {
+      doi: DOI,
+      titles: [{ title: 'A title' }],
+      creators: [],
+      contributors: [],
+      subjects: [],
+      ...attributes
+    },
+    relationships: { client: { data: { id: 'dxdt.vuxyfx', type: 'clients' } } }
+  }
+}
+
+const included = [
+  { id: 'dxdt.vuxyfx', type: 'clients', attributes: { name: 'A repository' } }
+]
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status })
+}
+
+function mockFetch(...responses: Response[]) {
+  const fetchMock = vi.fn()
+  responses.forEach((r) => fetchMock.mockResolvedValueOnce(r))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('fetchDoi', () => {
+  it('looks DataCite DOIs up directly, without searching', async () => {
+    const fetchMock = mockFetch(jsonResponse({ data: work(), included }))
+
+    const { data, error } = await fetchDoi(DOI)
+
+    expect(error).toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const url = new URL(fetchMock.mock.calls[0][0])
+    expect(url.pathname).toBe(`/dois/${DOI}`)
+    expect(url.searchParams.get('detail')).toBe('true')
+    expect(data?.work.doi).toBe(DOI)
+    // the direct endpoint omits `agency`; it only serves DataCite DOIs
+    expect(data?.work.registrationAgency).toEqual({ id: 'datacite', name: 'DataCite' })
+    expect(data?.work.repository).toEqual({ id: 'dxdt.vuxyfx', name: 'A repository' })
+  })
+
+  it('falls back to the uid search when the direct lookup misses', async () => {
+    const fetchMock = mockFetch(
+      jsonResponse({ errors: [{ status: '404' }] }, 404),
+      jsonResponse({
+        data: [work({ agency: 'crossref' })],
+        included,
+        meta: { total: 1 }
+      })
+    )
+
+    const { data, error } = await fetchDoi(DOI)
+
+    expect(error).toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const url = new URL(fetchMock.mock.calls[1][0])
+    expect(url.pathname).toBe('/dois')
+    expect(url.searchParams.get('query')).toBe(`uid:"${DOI}"`)
+    expect(url.searchParams.get('include_other_registration_agencies')).toBe('true')
+    expect(data?.work.registrationAgency.id).toBe('crossref')
+  })
+
+  it('returns a DoiNotFoundError when neither lookup finds the DOI', async () => {
+    mockFetch(
+      jsonResponse({}, 404),
+      jsonResponse({ data: [], included: [], meta: { total: 0 } })
+    )
+
+    const { data, error } = await fetchDoi(DOI)
+
+    expect(data).toBeUndefined()
+    expect(error).toBeInstanceOf(DoiNotFoundError)
+  })
+
+  it('returns a plain error when the search fails', async () => {
+    mockFetch(jsonResponse({}, 404), jsonResponse({}, 503))
+
+    const { error } = await fetchDoi(DOI)
+
+    expect(error).not.toBeInstanceOf(DoiNotFoundError)
+    expect(error?.message).toContain('503')
+  })
+
+  it('aborts with a TimeoutError when the API is too slow', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        })
+      )
+    )
+
+    const { error } = await fetchDoi(DOI, { timeoutMs: 20 })
+
+    expect(error?.name).toBe('TimeoutError')
+  })
+})

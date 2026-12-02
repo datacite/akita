@@ -3,7 +3,7 @@ import Row from 'react-bootstrap/Row'
 import Col from 'react-bootstrap/Col'
 
 import { Work as WorkType } from 'src/data/types'
-import { fetchDoi } from 'src/data/queries/doiQuery'
+import { getDoi } from 'src/data/queries/doiQuery'
 
 import Error from 'src/components/Error/Error'
 import TitleComponent from 'src/components/Title/Title'
@@ -21,7 +21,7 @@ interface Props {
 export default async function Content(props: Props) {
   const { doi } = props
 
-  const { data, error } = await fetchDoi(doi)
+  const { data, error } = await getDoi(doi)
 
   if (error)
     return (

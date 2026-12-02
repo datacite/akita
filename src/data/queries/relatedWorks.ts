@@ -19,19 +19,22 @@ export interface GraphData {
   links: ForceDirectedGraphLink[]
 }
 
-export async function getRelatedWorksGraph(doi: string): Promise<GraphData> {
+// Returns an empty graph on failure. Aborting via `signal` (e.g. a timeout)
+// rejects instead, so callers can tell a timeout from an empty graph.
+export async function getRelatedWorksGraph(doi: string, signal?: AbortSignal): Promise<GraphData> {
   const nullGraph = {
     nodes: [],
     links: []
   }
   const baseUrl = getBaseUrl()
   try {
-    const response = await fetch(`${baseUrl}/api/doi/related-graph/${doi}`)
+    const response = await fetch(`${baseUrl}/api/doi/related-graph/${doi}`, { signal })
     if (!response.ok) {
       return nullGraph
     }
-    return response.json()
+    return await response.json()
   } catch (error) {
+    if (signal?.aborted) throw error
     // Non-critical data fetch.  If it fails, we return the nullGraph
     return nullGraph
   }
