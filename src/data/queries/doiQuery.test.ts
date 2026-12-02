@@ -122,4 +122,24 @@ describe('fetchDoi', () => {
 
     expect(error?.name).toBe('TimeoutError')
   })
+
+  it('times out even when the wait does not observe the signal', async () => {
+    // Next.js's patched fetch awaits its data-cache lock and read before the
+    // network request, without watching the signal.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve(jsonResponse({ data: work(), included })), 500)
+        )
+      )
+    )
+
+    const started = Date.now()
+    const { data, error } = await fetchDoi(DOI, { timeoutMs: 20 })
+
+    expect(error?.name).toBe('TimeoutError')
+    expect(data).toBeUndefined()
+    expect(Date.now() - started).toBeLessThan(400)
+  })
 })

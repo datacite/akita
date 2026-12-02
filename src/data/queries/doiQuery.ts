@@ -47,43 +47,65 @@ interface FetchDoiOptions {
   timeoutMs?: number
 }
 
+async function lookupDoi(id: string, signal?: AbortSignal): Promise<QueryData> {
+  const options = {
+    method: 'GET',
+    headers: { ...DATACITE_API_HEADERS, accept: 'application/vnd.api+json' },
+    signal
+  }
+
+  // Look DataCite DOIs up directly: a key lookup is consistently fast, while
+  // the uid search below intermittently takes 10-15s.
+  const directRes = await fetchConditionalCache(buildDoiUrl(id), options)
+  if (directRes.ok) {
+    const json = await directRes.json()
+    // The direct endpoint only serves DataCite DOIs and omits `agency`.
+    const work = {
+      ...json.data,
+      attributes: { agency: 'datacite', ...json.data.attributes }
+    }
+    return convertToQueryData(work, json.included)
+  }
+
+  // Not found directly (e.g. a Crossref DOI): search all registration agencies.
+  const res = await fetchConditionalCache(
+    `${DATACITE_API_URL}/dois?${buildDoiSearchParams(id).toString()}`,
+    options
+  )
+  if (!res.ok) throw new Error(`Request for DOI failed with status: ${res.status}`)
+  const json = await res.json()
+
+  if (json.meta.total === 0) throw new DoiNotFoundError(id)
+  // Don't throw this error until https://github.com/datacite/datacite/issues/1836 gets resolved
+  // if (json.meta.total > 1) throw new Error('Multiple works found')
+
+  return convertToQueryData(json.data[0], json.included)
+}
+
+// Rejects with the signal's TimeoutError once timeoutMs passes, whatever the
+// lookup is waiting on. The signal alone is not enough: Next.js's patched fetch
+// awaits its data-cache lock and read before the network request without
+// observing the signal, and drops the signal when revalidating stale entries.
+function withDeadline<T>(
+  timeoutMs: number | undefined,
+  run: (signal?: AbortSignal) => Promise<T>
+): Promise<T> {
+  if (!timeoutMs) return run()
+
+  const signal = AbortSignal.timeout(timeoutMs)
+  const deadline = new Promise<never>((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  })
+  return Promise.race([run(signal), deadline])
+}
+
 export async function fetchDoi(
   id: string,
   { timeoutMs }: FetchDoiOptions = {}
 ): Promise<{ data?: QueryData; error?: Error }> {
   try {
-    const options = {
-      method: 'GET',
-      headers: { ...DATACITE_API_HEADERS, accept: 'application/vnd.api+json' },
-      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined
-    }
-
-    // Look DataCite DOIs up directly: a key lookup is consistently fast, while
-    // the uid search below intermittently takes 10-15s.
-    const directRes = await fetchConditionalCache(buildDoiUrl(id), options)
-    if (directRes.ok) {
-      const json = await directRes.json()
-      // The direct endpoint only serves DataCite DOIs and omits `agency`.
-      const work = {
-        ...json.data,
-        attributes: { agency: 'datacite', ...json.data.attributes }
-      }
-      return { data: convertToQueryData(work, json.included) }
-    }
-
-    // Not found directly (e.g. a Crossref DOI): search all registration agencies.
-    const res = await fetchConditionalCache(
-      `${DATACITE_API_URL}/dois?${buildDoiSearchParams(id).toString()}`,
-      options
-    )
-    if (!res.ok) throw new Error(`Request for DOI failed with status: ${res.status}`)
-    const json = await res.json()
-
-    if (json.meta.total === 0) throw new DoiNotFoundError(id)
-    // Don't throw this error until https://github.com/datacite/datacite/issues/1836 gets resolved
-    // if (json.meta.total > 1) throw new Error('Multiple works found')
-
-    return { data: convertToQueryData(json.data[0], json.included) }
+    const data = await withDeadline(timeoutMs, (signal) => lookupDoi(id, signal))
+    return { data }
   } catch (error) {
     return { error: error as Error }
   }
