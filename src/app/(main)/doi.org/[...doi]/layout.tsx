@@ -3,11 +3,12 @@ import { redirect, notFound } from 'next/navigation'
 import Script from 'next/script'
 import { PropsWithChildren } from 'react'
 
-import { rorFromUrl } from 'src/utils/helpers'
+import { rorFromUrl, extractRelatedDois, isDMP, isProject } from 'src/utils/helpers'
 import { fetchCrossrefFunder } from 'src/data/queries/crossrefFunderQuery'
 import { getDoi, DoiNotFoundError } from 'src/data/queries/doiQuery'
 import Content from './Content'
 import RelatedAggregateGraph from './RelatedAggregateGraph'
+import RelatedContent from './RelatedContent'
 import Loading from 'src/components/Loading/Loading'
 import CommonsError from 'src/components/Error/Error'
 import CommonsLayout from 'src/components/CommonsLayout/CommonsLayout'
@@ -73,7 +74,12 @@ export default async function Layout(props: Props) {
         <Script type="application/ld+json" id="schemaOrg">{schemaOrg}</Script>
       )}
       
-      {/* Render page.tsx content */}
+      <RelatedContent
+        relatedDois={extractRelatedDois(data.work)}
+        showSankey={isDMP(data.work) || isProject(data.work)}
+      />
+
+      {/* page.tsx renders nothing; kept for the route */}
       {props.children}
     </>
   )

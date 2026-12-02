@@ -43,6 +43,9 @@ export function getValidConnectionType(connectionType: string | undefined ): str
 
 export type ExternalConnectionCounts = {
   counts: ConnectionTypeCounts
+  // allRelated covers every other connection type, so its count alone says
+  // whether there are any related works.
+  allRelatedStatus?: 'pending' | 'error' | 'success'
   isLoading: boolean
   isError: boolean
   errors: unknown[]

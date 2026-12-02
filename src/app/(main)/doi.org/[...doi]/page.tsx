@@ -1,9 +1,8 @@
 import React from 'react'
 import { Metadata } from 'next'
-import { truncate, extractRelatedDois, isDMP, isProject } from 'src/utils/helpers'
+import { truncate } from 'src/utils/helpers'
 
 import { getDoi } from 'src/data/queries/doiQuery'
-import RelatedContent from './RelatedContent'
 import { COMMONS_URL, LOGO_URL } from 'src/data/constants'
 
 
@@ -62,22 +61,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   }
 }
 
-export default async function Page(props: Props) {
-  // Redirect handling, Content, RelatedAggregateGraph and the schema.org
-  // script live in layout.tsx.
-  const params = await props.params
-  const doi = decodeURIComponent(params.doi.join('/'))
-
-  // Deduplicated with the layout's lookup by React cache. The layout renders
-  // the error state when this fails, so there is nothing to show here.
-  const { data } = await getDoi(doi)
-  const work = data?.work
-  if (!work) return null
-
-  return (
-    <RelatedContent
-      relatedDois={extractRelatedDois(work)}
-      showSankey={isDMP(work) || isProject(work)}
-    />
-  )
+export default function Page() {
+  // Everything renders from layout.tsx: redirects, Content, the related-works
+  // graph and listing, and the schema.org script. The layout is not re-run on
+  // search-param navigation (sorting, paging), so RelatedContent gets the
+  // primary work's related DOIs from the layout's single DOI lookup.
+  return null
 }

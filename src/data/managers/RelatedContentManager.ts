@@ -1,4 +1,4 @@
-import { ConnectionTypeManager, getValidConnectionType, EMPTY_WORKS, EMPTY_CONNECTION_TYPE_COUNTS, ExternalConnectionCounts } from './ConnectionTypeManager'
+import { ConnectionTypeManager, getValidConnectionType, EMPTY_WORKS, EMPTY_CONNECTION_TYPE_COUNTS, ExternalConnectionCounts, DEFAULT_CONNECTION_TYPE } from './ConnectionTypeManager'
 import { PaginationManager, EMPTY_PAGINATION } from './PaginationManager'
 import { useDoiRelatedContentQuery } from 'src/data/queries/doiRelatedContentQuery'
 import { useConnectionCounts } from './ConnectionCountManager'
@@ -56,11 +56,34 @@ export class RelatedContentManager {
     return !!this.data
   }
 
+  // Whether the DOI has any related works (matching the current filters).
+  private get relatedWorksState() : 'some' | 'none' | 'unknown' {
+    // The listing itself is evidence, even while the per-type counts load.
+    if ((this.selectedContent.works.totalCount ?? 0) > 0) return 'some'
+    // allRelated covers every other connection type, so an empty allRelated
+    // listing settles it.
+    if (this.connectionType === DEFAULT_CONNECTION_TYPE && this.data) return 'none'
+
+    switch (this.connectionCounts?.allRelatedStatus) {
+      case 'success':
+        return this.connectionCounts.counts.allRelated > 0 ? 'some' : 'none'
+      case 'pending':
+        return 'unknown'
+      case 'error':
+        // Can't tell; show the listing (with its connection types) rather than
+        // claiming there are none.
+        return 'some'
+      default:
+        return this.connectionManager?.hasAnyRelatedWorks() ? 'some' : 'none'
+    }
+  }
+
   get hasAnyRelatedWorks() : boolean {
-    // The listing itself is evidence of related works, even while the
-    // per-connection-type counts are still loading (they read as 0 until then).
-    if ((this.selectedContent.works.totalCount ?? 0) > 0) return true
-    return this.connectionManager?.hasAnyRelatedWorks() || false
+    return this.relatedWorksState === 'some'
+  }
+
+  get relatedWorksUnknown() : boolean {
+    return this.relatedWorksState === 'unknown'
   }
 
   get showSankey() : boolean {

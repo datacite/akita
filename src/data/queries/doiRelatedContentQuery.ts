@@ -18,9 +18,11 @@ export function useDoiRelatedContentQuery(variables: QueryVar) {
       resourceTypeGeneral: undefined,
 
     },
+    // The listing wins for totalCount/nodes/pageInfo: the facets result may be
+    // cached from another sort order or page.
     [variables.connectionType || "allRelated"]: {
-      ...content.data?.works || {},
-      ...facets.data?.works
+      ...facets.data?.works,
+      ...content.data?.works || {}
     }
   }
   return {

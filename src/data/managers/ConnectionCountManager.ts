@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { useSearchDoiQuery, QueryVar, fetchDois } from 'src/data/queries/searchDoiQuery'
 import { ConnectionTypeCounts } from '../types'
-import { CONNECTION_TYPES } from './ConnectionTypeManager'
+import { CONNECTION_TYPES, ExternalConnectionCounts } from './ConnectionTypeManager'
 
 /**
  * Hook to fetch counts for all connection types using count-only queries.
@@ -9,12 +9,7 @@ import { CONNECTION_TYPES } from './ConnectionTypeManager'
  * @param vars - Query variables to use for all connection type queries
  * @returns Object with counts, loading state, and any errors
  */
-export function useConnectionCounts(vars: QueryVar): {
-  counts: ConnectionTypeCounts
-  isLoading: boolean
-  isError: boolean
-  errors: unknown[]
-} {
+export function useConnectionCounts(vars: QueryVar): ExternalConnectionCounts {
   // Totals don't depend on the page or sort order, so leave those out of the
   // key and the request; otherwise paging or re-sorting refetches every count.
   // eslint-disable-next-line no-unused-vars
@@ -46,6 +41,7 @@ export function useConnectionCounts(vars: QueryVar): {
 
   return {
     counts,
+    allRelatedStatus: results[CONNECTION_TYPES.indexOf('allRelated')].status,
     isLoading,
     isError,
     errors,
