@@ -9,14 +9,16 @@ export function useRepositoryRelatedContentQuery(variables: QueryVar) {
   const facets = useSearchDoiFacetsQuery(variables, [...FACETS.DEFAULT, ...FACETS.METRICS])
 
   const loading = results.loading;
-  const error = results.error || facets.error;
+  // Only the listing is fatal; without facets the works still render.
+  const error = results.error;
 
   // if (loading || error) return { loading, data: undefined, error }
 
 
+  // The listing wins for totalCount/nodes/pageInfo: facets may be stale.
   const works = {
-    ...results.data?.works || {},
-    ...facets.data?.works
+    ...facets.data?.works,
+    ...results.data?.works || {}
   }
 
   return {
@@ -24,7 +26,8 @@ export function useRepositoryRelatedContentQuery(variables: QueryVar) {
     loading,
     error,
     data: { works } as QueryData,
-    facetsLoading: facets.loading
+    facetsLoading: facets.loading,
+    facetsStatus: facets.status,
   }
 }
 

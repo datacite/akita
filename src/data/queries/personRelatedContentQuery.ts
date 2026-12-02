@@ -7,22 +7,28 @@ export function usePersonRelatedContentQuery(variables: QueryVar) {
   const results = useSearchDoiQuery(variables)
   const facets = useSearchDoiFacetsQuery(variables)
 
-  const loading = results.loading || facets.loading;
-  const error = results.error || facets.error;
+  // Wait for facets on the first load, but not while retrying them after a
+  // failure: the works stay on screen.
+  const loading = results.loading || (facets.loading && !facets.status.retrying);
+  // Only the listing is fatal; without facets the works still render.
+  const error = results.error;
+  const facetsStatus = facets.status;
 
-  if (loading || error) return { loading, data: undefined, error }
+  if (loading || error) return { loading, data: undefined, error, facetsStatus }
 
 
   const person = {
+    // The listing wins for totalCount/nodes/pageInfo: facets may be stale.
     works: {
-      ...results.data?.works || {},
-      ...facets.data?.works
+      ...facets.data?.works,
+      ...results.data?.works || {}
     }
   }
 
   return {
     ...results,
     data: { person } as QueryData,
+    facetsStatus,
   }
 }
 

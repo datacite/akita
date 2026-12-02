@@ -9,9 +9,11 @@ export function useDoiRelatedContentQuery(variables: QueryVar) {
   const facets = useSearchDoiFacetsQuery(variables, [...FACETS.DEFAULT, ...FACETS.SANKEY])
 
   const loading = content.loading;
-  const error = content.error || facets.error;
+  // Only the listing is fatal; without facets the works still render.
+  const error = content.error;
+  const facetsStatus = facets.status;
 
-  if (loading || error) return { loading, data: undefined, error, facetsLoading: facets.loading }
+  if (loading || error) return { loading, data: undefined, error, facetsLoading: facets.loading, facetsStatus }
 
   const work = {
     types: {
@@ -28,7 +30,8 @@ export function useDoiRelatedContentQuery(variables: QueryVar) {
   return {
     ...content,
     data: { work } as QueryData,
-    facetsLoading: facets.loading
+    facetsLoading: facets.loading,
+    facetsStatus,
   }
 }
 

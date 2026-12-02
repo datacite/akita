@@ -97,9 +97,9 @@ export default function RelatedContent({ relatedDois, showSankey }: Props) {
       <WorksListing
         works={works}
         loading={manager.isLoading}
-        loadingFacets={
-          manager.facetsAreLoading || manager.connectionCountsLoading
-        }
+        loadingFacets={manager.facetsAreLoading}
+        connectionTypeCountsLoading={manager.connectionCountsLoading}
+        facetsStatus={manager.facetsStatus}
         connectionTypesCounts={manager.connectionTypeCounts}
         showAnalytics={!manager.facetsAreLoading}
         showSankey={manager.showSankey}

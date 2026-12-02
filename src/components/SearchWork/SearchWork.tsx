@@ -30,7 +30,8 @@ export default function SearchWork(props: Props) {
     </CommonsLayout>
   )
 
-  const works = { ...data?.works, ...facets.data?.works } as Works
+  // The listing wins for totalCount/nodes/pageInfo: facets may be stale.
+  const works = { ...facets.data?.works, ...data?.works } as Works
 
   return (<>
     <CommonsLayout>
@@ -46,6 +47,7 @@ export default function SearchWork(props: Props) {
       works={works}
       loading={false}
       loadingFacets={facets.loading}
+      facetsStatus={facets.status}
       showAnalytics={false}
       sankeyTitle='test'
       showClaimStatus={true}
