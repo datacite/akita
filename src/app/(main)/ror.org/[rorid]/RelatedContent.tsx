@@ -74,9 +74,9 @@ export default function RelatedContent() {
       <WorksListing
         works={works}
         loading={manager.isLoading}
-        loadingFacets={
-          manager.facetsAreLoading || manager.organizationCountsLoading
-        }
+        loadingFacets={manager.facetsAreLoading}
+        organizationRelationCountsLoading={manager.organizationCountsLoading}
+        facetsStatus={manager.facetsStatus}
         organizationRelationTypeCounts={manager.organizationRelationTypeCounts}
         showAnalytics={!manager.facetsAreLoading}
         showClaimStatus={true}

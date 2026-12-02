@@ -30,7 +30,7 @@ export default function RelatedContent({ repository }: Props) {
   )
 
   const vars = { clientId, ...variables }
-  const { loading, data, error, facetsLoading } =
+  const { loading, data, error, facetsLoading, facetsStatus } =
     useRepositoryRelatedContentQuery(vars)
 
   if (loading)
@@ -79,6 +79,7 @@ export default function RelatedContent({ repository }: Props) {
         works={relatedWorks}
         loading={loading}
         loadingFacets={facetsLoading}
+        facetsStatus={facetsStatus}
         showAnalytics={true}
         showClaimStatus={true}
         hasPagination={relatedWorks.totalCount > 25}

@@ -17,6 +17,8 @@ import Pager from 'src/components/Pager/Pager'
 import type { ShowCharts } from 'src/components/WorksDashboard/WorksDashboard'
 import { multilevelToSankey } from 'src/components/SankeyGraph/sankeyUtils'
 import Dropdown from 'react-bootstrap/Dropdown'
+import FacetsUnavailable from 'src/components/FacetsUnavailable/FacetsUnavailable'
+import { facetsUnavailable, type FacetsStatus } from 'src/data/queries/searchDoiFacetsQuery'
 import { faCheck } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -34,9 +36,13 @@ interface Props {
   connectionTypesCounts?: ConnectionTypeCounts
   organizationRelationTypeCounts?: OrganizationRelationTypeCounts
   organizationRelationCountsLoading?: boolean
+  connectionTypeCountsLoading?: boolean
   showClaimStatus: boolean
   loading: boolean
   loadingFacets?: boolean
+  // If the facets request failed, the works still render, without the facet
+  // filters or the charts built from them.
+  facetsStatus?: FacetsStatus
   model: string
   url: string
   hasPagination: boolean
@@ -53,11 +59,13 @@ export default function WorksListing({
   connectionTypesCounts,
   organizationRelationTypeCounts,
   organizationRelationCountsLoading = false,
+  connectionTypeCountsLoading = false,
   showSankey,
   sankeyTitle = 'Contributions to Related Works',
   showClaimStatus,
   loading,
   loadingFacets = false,
+  facetsStatus,
   model,
   url,
   hasPagination,
@@ -69,13 +77,15 @@ export default function WorksListing({
 }: Props) {
 
   const hasNoWorks = works.totalCount == 0
+  const noFacets = facetsUnavailable(facetsStatus)
+  // The charts are built from facets: wait for them, and leave them out if
+  // the facets request failed.
+  const facetsReady = !loadingFacets && !noFacets
   const sankeyData = showSankey ? multilevelToSankey(works.personToWorkTypesMultilevel) : { nodes: [], links: [] }
 
   const renderFacets = () => {
     return (
       <>
-        <h2 className="visually-hidden">Works Search Sidebar</h2>
-        {searchBox}
         <h3 className="visually-hidden">Works Search Facets</h3>
         <WorkFacets
           model={model}
@@ -98,8 +108,8 @@ export default function WorksListing({
     if (hasNoWorks) return renderNoWorks()
     return (
       <>
-        {showAnalytics && <WorksDashboard works={works} show={show} />}
-        {showSankey && !loadingFacets && (
+        {showAnalytics && facetsReady && <WorksDashboard works={works} show={show} />}
+        {showSankey && facetsReady && (
           <Row>
             <Col xs={12}>
               <SankeyGraph
@@ -130,9 +140,17 @@ export default function WorksListing({
     )
   }
 
-  const sidebar = (loadingFacets || organizationRelationCountsLoading)
-    ? <Row><LoadingFacetList count={4} numberOfLines={10} /></Row>
-    : renderFacets()
+  // The search box stays mounted (keeping any typed text) while the facets
+  // and relation counts load; only the facet lists show a skeleton.
+  const sidebar = (
+    <>
+      <h2 className="visually-hidden">Works Search Sidebar</h2>
+      {searchBox}
+      {(loadingFacets || organizationRelationCountsLoading || connectionTypeCountsLoading)
+        ? <Row><LoadingFacetList count={4} numberOfLines={10} /></Row>
+        : renderFacets()}
+    </>
+  )
 
   return (
     <CommonsLayout
@@ -141,6 +159,8 @@ export default function WorksListing({
       sidebar={sidebar}
     >
       <h2 className="visually-hidden">Works Search Listing</h2>
+      {/* In the main column: the sidebar is hidden on small screens. */}
+      {noFacets && facetsStatus && <FacetsUnavailable status={facetsStatus} />}
       {children}
       {loading ? <Loading /> : renderWorks()}
     </CommonsLayout>

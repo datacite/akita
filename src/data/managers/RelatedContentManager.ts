@@ -1,3 +1,4 @@
+import type { FacetsStatus } from 'src/data/queries/searchDoiFacetsQuery'
 import { ConnectionTypeManager, getValidConnectionType, EMPTY_WORKS, EMPTY_CONNECTION_TYPE_COUNTS, ExternalConnectionCounts, DEFAULT_CONNECTION_TYPE } from './ConnectionTypeManager'
 import { PaginationManager, EMPTY_PAGINATION } from './PaginationManager'
 import { useDoiRelatedContentQuery } from 'src/data/queries/doiRelatedContentQuery'
@@ -16,8 +17,9 @@ export class RelatedContentManager {
   private readonly facetsLoading: boolean
   private readonly connectionCounts: ExternalConnectionCounts | undefined
   private readonly sankey: boolean
+  private readonly facetsStat: FacetsStatus | undefined
 
-  constructor(connectionType: string | undefined, data: QueryData | undefined, loading: boolean, error: Error | undefined | null, facetsLoading: boolean, connectionCounts?: ExternalConnectionCounts, showSankey = false) {
+  constructor(connectionType: string | undefined, data: QueryData | undefined, loading: boolean, error: Error | undefined | null, facetsLoading: boolean, connectionCounts?: ExternalConnectionCounts, showSankey = false, facetsStatus?: FacetsStatus) {
     this.data = data
     this.loading = loading
     this.facetsLoading = facetsLoading
@@ -25,6 +27,7 @@ export class RelatedContentManager {
     this.connectionType = getValidConnectionType(connectionType)
     this.connectionCounts = connectionCounts
     this.sankey = showSankey
+    this.facetsStat = facetsStatus
 
     if (data?.work) {
       this.connectionManager = new ConnectionTypeManager(data.work, connectionCounts)
@@ -42,6 +45,10 @@ export class RelatedContentManager {
 
   get facetsAreLoading() : boolean {
     return this.facetsLoading
+  }
+
+  get facetsStatus() : FacetsStatus | undefined {
+    return this.facetsStat
   }
 
   get hasError() : boolean {
@@ -141,7 +148,7 @@ export function useRelatedContentManager(
   }
 
   // Fetch related content
-  const { loading, data, error, facetsLoading } = useDoiRelatedContentQuery(varsWithRelatedDois)
+  const { loading, data, error, facetsLoading, facetsStatus } = useDoiRelatedContentQuery(varsWithRelatedDois)
   const connectionCounts = useConnectionCounts(varsWithRelatedDois)
 
   return new RelatedContentManager(
@@ -151,6 +158,7 @@ export function useRelatedContentManager(
     error,
     facetsLoading,
     connectionCounts,
-    showSankey
+    showSankey,
+    facetsStatus
   )
 }
