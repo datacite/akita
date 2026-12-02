@@ -242,6 +242,8 @@ export interface Person extends PersonMetadata {
   citationCount: number
   viewCount: number
   downloadCount: number
+  // The DataCite metrics request failed or timed out; the counts are 0.
+  metricsUnavailable?: boolean
   employment: EmploymentRecord[]
   pageInfo: PageInfo
   totalWorks: PersonWorks
