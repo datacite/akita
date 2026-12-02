@@ -68,7 +68,8 @@ export class RelatedContentManager {
       case 'success':
         return this.connectionCounts.counts.allRelated > 0 ? 'some' : 'none'
       case 'pending':
-        return 'unknown'
+        // Any other type with works is enough; otherwise wait for allRelated.
+        return this.connectionManager?.hasAnyRelatedWorks() ? 'some' : 'unknown'
       case 'error':
         // Can't tell; show the listing (with its connection types) rather than
         // claiming there are none.

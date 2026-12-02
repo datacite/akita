@@ -77,10 +77,8 @@ export async function fetchDoisFacets(variables: QueryVar, facets = FACETS.DEFAU
 }
 
 export function useSearchDoiFacetsQuery(variables: QueryVar, facets = FACETS.DEFAULT) {
-  // Facets don't depend on the page or sort order (neither is sent), so keep
-  // them out of the key to avoid refetching when paging or re-sorting.
   // eslint-disable-next-line no-unused-vars
-  const { cursor, sort, ...vars } = variables
+  const { cursor, ...vars } = variables
   const { isPending, data, error } = useQuery({
     queryKey: ['doiSearch', vars, 'facets', facets],
     queryFn: async () => fetchDoisFacets(variables, facets),
