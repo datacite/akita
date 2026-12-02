@@ -245,6 +245,22 @@ function matchRequest(urlInput, method = 'GET', bodyText = '') {
     return null
   }
 
+  // Direct DOI lookup (fetchDoi tries this before the uid search). Unknown DOIs
+  // get the API's 404, so fetchDoi falls back to the search fixtures below.
+  if (isDataciteHost(url.hostname) && pathname.startsWith('/dois/') && upperMethod === 'GET') {
+    const doi = decodeQueryParam(pathname.slice('/dois/'.length)).toLowerCase()
+
+    if (doi === '10.7272/q6g15xs4') {
+      return fixtureMatch('jsonapi/doi-direct-10.7272-q6g15xs4.json')
+    }
+
+    if (doi === '10.17863/cam.10544') {
+      return fixtureMatch('jsonapi/doi-direct-10.17863-cam.10544.json')
+    }
+
+    return fixtureMatch('jsonapi/doi-direct-not-found.json', 404)
+  }
+
   if (isDataciteHost(url.hostname) && pathname === '/dois' && upperMethod === 'GET') {
     const rawQuery = url.searchParams.get('query')
     if (rawQuery == null) return null

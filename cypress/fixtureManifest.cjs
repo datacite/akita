@@ -128,6 +128,31 @@ const manifest = [
       }).toString()}`,
     headers: { accept: 'application/vnd.api+json' },
   },
+  // Direct lookups that fetchDoi tries before the uid search.
+  {
+    fixture: 'jsonapi/doi-direct-10.7272-q6g15xs4.json',
+    updatable: true,
+    getUrl: (env) =>
+      `${dataciteBase(env)}/dois/10.7272/q6g15xs4?${new URLSearchParams({
+        include: 'client',
+        affiliation: 'true',
+        publisher: 'true',
+        detail: 'true',
+      }).toString()}`,
+    headers: { accept: 'application/vnd.api+json' },
+  },
+  {
+    fixture: 'jsonapi/doi-direct-10.17863-cam.10544.json',
+    updatable: true,
+    getUrl: (env) =>
+      `${dataciteBase(env)}/dois/10.17863/cam.10544?${new URLSearchParams({
+        include: 'client',
+        affiliation: 'true',
+        publisher: 'true',
+        detail: 'true',
+      }).toString()}`,
+    headers: { accept: 'application/vnd.api+json' },
+  },
   {
     fixture: 'jsonapi/dois-person-works-multi.json',
     updatable: true,
@@ -349,6 +374,7 @@ const manifest = [
   { fixture: 'jsonapi/related-graph-empty.json', updatable: false },
   { fixture: 'providers/empty.json', updatable: false },
   { fixture: 'jsonapi/dois-query-empty.json', updatable: false },
+  { fixture: 'jsonapi/doi-direct-not-found.json', updatable: false },
   { fixture: 'ror/search-fundref-100011105-empty.json', updatable: false },
   { fixture: 'ror/search-query-empty.json', updatable: false },
   { fixture: 'orcid/expanded-search-empty.json', updatable: false },

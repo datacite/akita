@@ -2,7 +2,7 @@ import React from 'react'
 import { Metadata } from 'next'
 import { truncate } from 'src/utils/helpers'
 
-import { fetchDoi } from 'src/data/queries/doiQuery'
+import { getDoi } from 'src/data/queries/doiQuery'
 import RelatedContent from './RelatedContent'
 import { COMMONS_URL, LOGO_URL } from 'src/data/constants'
 
@@ -19,7 +19,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
   const doi = decodeURIComponent(params.doi.join('/'))
 
-  const { data } = await fetchDoi(doi)
+  const { data } = await getDoi(doi)
 
   if (!data) return {
     title: '',

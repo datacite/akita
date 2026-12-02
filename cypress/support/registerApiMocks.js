@@ -7,6 +7,7 @@ const strictMocks = Cypress.expose('strictApiMocks') !== false
 
 const API_INTERCEPT_PATTERNS = [
   '**/dois?*',
+  '**/dois/**',
   '**/expanded-search?*',
   '**/text/x-bibliography/**',
   '**/api/ror/v2/**',

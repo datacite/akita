@@ -18,18 +18,12 @@ interface FetchResult {
 }
 
 async function fetchRelatedWorksGraphWithTimeout(doi: string, timeoutDuration: number): Promise<FetchResult> {
-  function timeoutPromise(ms: number) {
-    return new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms));
-  }
-
   try {
-    const data = await Promise.race([
-      getRelatedWorksGraph(doi),
-      timeoutPromise(timeoutDuration)
-    ]);
+    // Abort the request itself on timeout, rather than leaving it running.
+    const data = await getRelatedWorksGraph(doi, AbortSignal.timeout(timeoutDuration));
     return { data, timedOut: false };
   } catch (error) {
-    // Return timedOut as true in case of timeout or any error
+    // getRelatedWorksGraph only rejects when aborted by the timeout
     return { data: { nodes: [], links: [] }, timedOut: true };
   }
 }
@@ -38,7 +32,9 @@ export default async function RelatedAggregateGraph(props: Props) {
   const { doi, isBot = false, isEmbed = false } = props
   if (isBot) return null
 
-  const timeoutDuration = 7000; // 7 second timeout
+  // The page's DOI lookup (DOI_SERVER_TIMEOUT_MS) runs before this, and both
+  // must finish inside the Vercel function maxDuration (16s, see vercel.json).
+  const timeoutDuration = 6000;
   const { data, timedOut } = await fetchRelatedWorksGraphWithTimeout(doi, timeoutDuration);
 
   const titleText = "Connections"

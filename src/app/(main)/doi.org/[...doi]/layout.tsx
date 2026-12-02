@@ -5,10 +5,12 @@ import { PropsWithChildren } from 'react'
 
 import { rorFromUrl } from 'src/utils/helpers'
 import { fetchCrossrefFunder } from 'src/data/queries/crossrefFunderQuery'
-import { fetchDoi } from 'src/data/queries/doiQuery'
+import { getDoi, DoiNotFoundError } from 'src/data/queries/doiQuery'
 import Content from './Content'
 import RelatedAggregateGraph from './RelatedAggregateGraph'
 import Loading from 'src/components/Loading/Loading'
+import CommonsError from 'src/components/Error/Error'
+import CommonsLayout from 'src/components/CommonsLayout/CommonsLayout'
 
 interface Props extends PropsWithChildren {
   params: Promise<{
@@ -33,10 +35,24 @@ export default async function Layout(props: Props) {
   }
 
   // Fetch DOI data (moved from page.tsx)
-  const { data } = await fetchDoi(doi)
+  const { data, error } = await getDoi(doi)
 
-  if (!data) notFound()
-  if (!data.work) notFound()
+  if (error instanceof DoiNotFoundError) notFound()
+  // Render the failure in place: throwing would replace the whole page with the
+  // global "Something went wrong" error.
+  if (error || !data?.work)
+    return (
+      <CommonsLayout>
+        <CommonsError
+          title="An error occurred loading this DOI."
+          message={
+            error?.name === 'TimeoutError'
+              ? 'The DataCite API took too long to respond. Please try again.'
+              : error?.message
+          }
+        />
+      </CommonsLayout>
+    )
 
   const schemaOrg = data.work.schemaOrg
 

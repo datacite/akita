@@ -3,27 +3,17 @@ interface FetchConditionalCacheOptions extends RequestInit {
   revalidate?: number;
 }
 
+// Fetches through the Next.js data cache (default: revalidate hourly). Next.js
+// only stores 200 responses, so error responses are never cached.
 async function fetchConditionalCache(
   url: string,
   options?: FetchConditionalCacheOptions
 ) {
-  // Destructure revalidate, spread the rest into fetchOptions
-  const { revalidate, ...fetchOptions } = options || {};
-  const isCacheEnabled = revalidate !== undefined;
-  const nextOptions = isCacheEnabled ? { revalidate: revalidate } : { revalidate: ONE_HOUR };
+  const { revalidate = ONE_HOUR, ...fetchOptions } = options || {};
 
-  const response = await fetch(url, {
-    cache: 'no-store',
-    ...fetchOptions
+  return fetch(url, {
+    ...fetchOptions,
+    next: { revalidate }
   });
-
-  if (response.ok) {
-    return fetch(url, {
-      ...fetchOptions,
-      next: nextOptions
-    });
-  }
-
-  return response;
 }
 export default fetchConditionalCache
