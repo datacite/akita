@@ -32,9 +32,22 @@ function buildDoiSearchParams(id: string): URLSearchParams {
   })
 }
 
-function buildDoiUrl(id: string): string {
-  const path = id.split('/').map(encodeURIComponent).join('/')
-  return `${DATACITE_API_URL}/dois/${path}?${new URLSearchParams(DETAIL_PARAMS)}`
+// URL for the direct lookup, percent-encoded as the DOI Handbook specifies
+// (2025, section 4.7): prefix and suffix are encoded separately, so a "/"
+// inside the suffix becomes %2F and can't form a path segment that URL parsing
+// would rewrite (e.g. "10.1234/a/../b" would otherwise request "10.1234/b").
+// Returns null when the URL would still be rewritten (a suffix of "." or "..")
+// or the input isn't DOI-shaped; those go straight to the exact uid search.
+function buildDoiUrl(id: string): string | null {
+  const slash = id.indexOf('/')
+  if (slash === -1) return null
+
+  const prefix = id.slice(0, slash)
+  const suffix = id.slice(slash + 1)
+  if (!/^\d+(\.\d+)*$/.test(prefix)) return null
+  if (suffix === '' || suffix === '.' || suffix === '..') return null
+
+  return `${DATACITE_API_URL}/dois/${prefix}/${encodeURIComponent(suffix)}?${new URLSearchParams(DETAIL_PARAMS)}`
 }
 
 function convertToQueryData(work: any, included: any[]): QueryData {
@@ -56,18 +69,22 @@ async function lookupDoi(id: string, signal?: AbortSignal): Promise<QueryData> {
 
   // Look DataCite DOIs up directly: a key lookup is consistently fast, while
   // the uid search below intermittently takes 10-15s.
-  const directRes = await fetchConditionalCache(buildDoiUrl(id), options)
-  if (directRes.ok) {
-    const json = await directRes.json()
-    // The direct endpoint only serves DataCite DOIs and omits `agency`.
-    const work = {
-      ...json.data,
-      attributes: { agency: 'datacite', ...json.data.attributes }
+  const directUrl = buildDoiUrl(id)
+  if (directUrl) {
+    const directRes = await fetchConditionalCache(directUrl, options)
+    if (directRes.ok) {
+      const json = await directRes.json()
+      // The direct endpoint only serves DataCite DOIs and omits `agency`.
+      const work = {
+        ...json.data,
+        attributes: { agency: 'datacite', ...json.data.attributes }
+      }
+      return convertToQueryData(work, json.included)
     }
-    return convertToQueryData(work, json.included)
   }
 
-  // Not found directly (e.g. a Crossref DOI): search all registration agencies.
+  // Not found directly (e.g. a Crossref DOI), or not looked up directly:
+  // search all registration agencies.
   const res = await fetchConditionalCache(
     `${DATACITE_API_URL}/dois?${buildDoiSearchParams(id).toString()}`,
     options

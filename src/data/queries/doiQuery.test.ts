@@ -66,6 +66,45 @@ describe('fetchDoi', () => {
     expect(url.hash).toBe('')
   })
 
+  // DOI Handbook 2025, 4.7: prefix and suffix are percent-encoded separately,
+  // so "/" inside the suffix is encoded.
+  it('percent-encodes slashes inside the suffix', async () => {
+    const fetchMock = mockFetch(jsonResponse({ data: work(), included }))
+
+    await fetchDoi('10.5072/akita/part/1')
+
+    const url = new URL(fetchMock.mock.calls[0][0])
+    expect(url.pathname).toBe('/dois/10.5072/akita%2Fpart%2F1')
+  })
+
+  it('keeps dot segments inside the suffix from being resolved away', async () => {
+    const fetchMock = mockFetch(jsonResponse({ data: work(), included }))
+
+    await fetchDoi('10.5072/x/../akita')
+
+    // a literal "x/../akita" path would be normalized to "/dois/10.5072/akita",
+    // a different DOI
+    const url = new URL(fetchMock.mock.calls[0][0])
+    expect(url.pathname).toBe('/dois/10.5072/x%2F..%2Fakita')
+  })
+
+  it.each(['10.5072/..', '10.5072/.', '10.5072/', '../dois', 'not-a-doi'])(
+    'skips the direct lookup for %j and searches for it exactly',
+    async (id) => {
+      const fetchMock = mockFetch(
+        jsonResponse({ data: [], included: [], meta: { total: 0 } })
+      )
+
+      const { error } = await fetchDoi(id)
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const url = new URL(fetchMock.mock.calls[0][0])
+      expect(url.pathname).toBe('/dois')
+      expect(url.searchParams.get('query')).toBe(`uid:"${id}"`)
+      expect(error).toBeInstanceOf(DoiNotFoundError)
+    }
+  )
+
   it('falls back to the uid search when the direct lookup misses', async () => {
     const fetchMock = mockFetch(
       jsonResponse({ errors: [{ status: '404' }] }, 404),
