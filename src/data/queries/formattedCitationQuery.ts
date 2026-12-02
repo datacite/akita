@@ -1,6 +1,7 @@
 import { FormattedCitation } from "src/data/types"
 import { useQuery as useReactQuery, UseQueryResult } from "@tanstack/react-query"
 import { DATACITE_API_URL, DATACITE_API_HEADERS } from 'src/data/constants'
+import { browserGcTime } from 'src/data/queries/gcTime'
 
 const BASE_CITATION_URL = `${DATACITE_API_URL}/text/x-bibliography/`
 
@@ -37,7 +38,7 @@ export function useDirectCitationQuery(variables: QueryVar): UseQueryResult<Quer
     queryKey: ['citation', variables],
     queryFn: () => fetchFormattedCitation(variables),
     staleTime: 1000 * 60 * 60, // Consider citations fresh for 1 hour
-    gcTime: 1000 * 60 * 60 * 24, // Keep in cache for 24 hours
+    gcTime: browserGcTime(1000 * 60 * 60 * 24), // Keep in cache for 24 hours
     retry: 2, // Retry failed requests twice
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
     select: (data) => ({
