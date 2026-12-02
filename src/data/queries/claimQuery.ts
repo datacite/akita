@@ -45,6 +45,8 @@ function throwIfApiError(response: Response, json: any, fallbackMessage: string)
   }
 }
 
+// Always look claims up by DOI (volpino's OpenSearch-backed list endpoint). Volpino's
+// /claims/:id lookup is unindexed on claims.uuid and currently takes ~30s.
 async function fetchClaim(doi: string): Promise<QueryData> {
   const response = await fetch(`/claims?doi=${encodeURIComponent(doi)}`)
   const json = await response.json()
@@ -67,49 +69,13 @@ async function createClaimRequest(doi: string, sourceId: string): Promise<ClaimM
   return normalizeMutationResult(json)
 }
 
-async function deleteClaimRequest(id: string): Promise<ClaimMutationResult> {
-  const response = await fetch(`/claims/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  })
-  const json = await response.json()
-
-  throwIfApiError(response, json, `Failed to delete claim (${response.status} ${response.statusText})`)
-
-  return normalizeMutationResult(json)
-}
-
-function updateClaimInCache(
-  queryClient: ReturnType<typeof useQueryClient>,
-  doiId: string,
-  updatedClaim: Claim
-) {
-  queryClient.setQueryData<QueryData>(claimKeys.detail(doiId), (existing) => {
-    if (!existing) return existing
-
-    if (!existing.claims?.length) {
-      return { claims: [updatedClaim] }
-    }
-
-    let replaced = false
-    const claims = existing.claims.map((claim) => {
-      if (claim.id === updatedClaim.id) {
-        replaced = true
-        return updatedClaim
-      }
-      return claim
-    })
-
-    return { claims: replaced ? claims : [...claims, updatedClaim] }
-  })
-}
-
 export function useClaimQuery(variables: QueryVar) {
   const { data, error, isPending, refetch } = useQuery({
     queryKey: claimKeys.detail(variables.id),
     queryFn: () => fetchClaim(variables.id),
     refetchInterval: (query) => {
       const claim = query.state.data?.claims?.[0]
-      return claim?.state === 'waiting' ? 2000 : false
+      return claim?.state === 'waiting' || claim?.state === 'working' ? 2000 : false
     },
   })
 
@@ -128,21 +94,11 @@ export function useCreateClaimMutation(doiId: string) {
     mutationFn: ({ doi, sourceId }: { doi: string; sourceId: string }) =>
       createClaimRequest(doi, sourceId),
     onSuccess: (result) => {
+      // Show the accepted (`waiting`) claim straight away and let polling take it from there.
+      // Don't refetch immediately: volpino reindexes OpenSearch asynchronously, so the list
+      // endpoint may still return the previous `done` claim.
       if (result.claim) {
-        updateClaimInCache(queryClient, doiId, result.claim)
-      }
-    },
-  })
-}
-
-export function useDeleteClaimMutation(doiId: string) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (id: string) => deleteClaimRequest(id),
-    onSuccess: (result) => {
-      if (result.claim) {
-        updateClaimInCache(queryClient, doiId, result.claim)
+        queryClient.setQueryData<QueryData>(claimKeys.detail(doiId), { claims: [result.claim] })
       }
     },
   })
