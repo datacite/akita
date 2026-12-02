@@ -1,6 +1,6 @@
 import React from 'react'
 import { Metadata } from 'next'
-import { truncate } from 'src/utils/helpers'
+import { truncate, extractRelatedDois, isDMP, isProject } from 'src/utils/helpers'
 
 import { getDoi } from 'src/data/queries/doiQuery'
 import RelatedContent from './RelatedContent'
@@ -62,14 +62,22 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   }
 }
 
-export default async function Page() {
+export default async function Page(props: Props) {
+  // Redirect handling, Content, RelatedAggregateGraph and the schema.org
+  // script live in layout.tsx.
+  const params = await props.params
+  const doi = decodeURIComponent(params.doi.join('/'))
 
-  // Redirect handling moved to layout.tsx
-  // Content rendering moved to layout.tsx
-  // RelatedAggregateGraph moved to layout.tsx
-  // Script tag moved to layout.tsx
+  // Deduplicated with the layout's lookup by React cache. The layout renders
+  // the error state when this fails, so there is nothing to show here.
+  const { data } = await getDoi(doi)
+  const work = data?.work
+  if (!work) return null
 
   return (
-    <RelatedContent />
+    <RelatedContent
+      relatedDois={extractRelatedDois(work)}
+      showSankey={isDMP(work) || isProject(work)}
+    />
   )
 }

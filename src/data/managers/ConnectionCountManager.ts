@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
-import { useSearchDoiQuery, QueryVar, fetchDois, SearchQueryOptions } from 'src/data/queries/searchDoiQuery'
+import { useSearchDoiQuery, QueryVar, fetchDois } from 'src/data/queries/searchDoiQuery'
 import { ConnectionTypeCounts } from '../types'
 import { CONNECTION_TYPES } from './ConnectionTypeManager'
 
@@ -7,25 +7,28 @@ import { CONNECTION_TYPES } from './ConnectionTypeManager'
  * Hook to fetch counts for all connection types using count-only queries.
  * Each query uses page[size]=0 to fetch only total counts without actual work data.
  * @param vars - Query variables to use for all connection type queries
- * @param options.enabled - When false, no requests are made (queries stay pending)
  * @returns Object with counts, loading state, and any errors
  */
-export function useConnectionCounts(vars: QueryVar, { enabled = true }: SearchQueryOptions = {}): {
+export function useConnectionCounts(vars: QueryVar): {
   counts: ConnectionTypeCounts
   isLoading: boolean
   isError: boolean
   errors: unknown[]
 } {
+  // Totals don't depend on the page or sort order, so leave those out of the
+  // key and the request; otherwise paging or re-sorting refetches every count.
+  // eslint-disable-next-line no-unused-vars
+  const { cursor, sort, ...countVars } = vars
+
   // Create queries for each connection type with count=0
   const queries = CONNECTION_TYPES.map((connectionType) => {
     return {
-      queryKey: ['doiSearch', { ...vars, connectionType }, 'count'],
+      queryKey: ['doiSearch', { ...countVars, connectionType }, 'count'],
       queryFn: async () => {
-        const result = await fetchDois({ ...vars, connectionType }, 0)
+        const result = await fetchDois({ ...countVars, connectionType }, 0)
         return result.data?.works?.totalCount ?? 0
       },
       staleTime: 5 * 60 * 1000, // 5 minutes
-      enabled,
     }
   })
 

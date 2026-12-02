@@ -1,12 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
 import { ConnectionTypeManager, getValidConnectionType, EMPTY_WORKS, EMPTY_CONNECTION_TYPE_COUNTS, ExternalConnectionCounts } from './ConnectionTypeManager'
 import { PaginationManager, EMPTY_PAGINATION } from './PaginationManager'
 import { useDoiRelatedContentQuery } from 'src/data/queries/doiRelatedContentQuery'
 import { useConnectionCounts } from './ConnectionCountManager'
-import { ConnectionTypeCounts, Pagination, Works, Work } from 'src/data/types'
-import { QueryData, fetchDoi } from 'src/data/queries/doiQuery'
+import { ConnectionTypeCounts, Pagination, Works } from 'src/data/types'
+import { QueryData } from 'src/data/queries/doiQuery'
 import { QueryVar } from 'src/data/queries/searchDoiQuery'
-import { doiFromUrl, isDMP, isProject } from 'src/utils/helpers'
 
 export class RelatedContentManager {
   private readonly data: QueryData | undefined
@@ -17,16 +15,16 @@ export class RelatedContentManager {
   private readonly connectionType: string
   private readonly facetsLoading: boolean
   private readonly connectionCounts: ExternalConnectionCounts | undefined
-  private readonly primaryWork: Work | undefined
+  private readonly sankey: boolean
 
-  constructor(connectionType: string | undefined, data: QueryData | undefined, loading: boolean, error: Error | undefined | null, facetsLoading: boolean, connectionCounts?: ExternalConnectionCounts, primaryWork?: Work) {
+  constructor(connectionType: string | undefined, data: QueryData | undefined, loading: boolean, error: Error | undefined | null, facetsLoading: boolean, connectionCounts?: ExternalConnectionCounts, showSankey = false) {
     this.data = data
     this.loading = loading
     this.facetsLoading = facetsLoading
     this.error = error
     this.connectionType = getValidConnectionType(connectionType)
     this.connectionCounts = connectionCounts
-    this.primaryWork = primaryWork
+    this.sankey = showSankey
 
     if (data?.work) {
       this.connectionManager = new ConnectionTypeManager(data.work, connectionCounts)
@@ -59,11 +57,14 @@ export class RelatedContentManager {
   }
 
   get hasAnyRelatedWorks() : boolean {
+    // The listing itself is evidence of related works, even while the
+    // per-connection-type counts are still loading (they read as 0 until then).
+    if ((this.selectedContent.works.totalCount ?? 0) > 0) return true
     return this.connectionManager?.hasAnyRelatedWorks() || false
   }
 
   get showSankey() : boolean {
-    return this.primaryWork ? (isDMP(this.primaryWork) || isProject(this.primaryWork)) : false
+    return this.sankey
   }
 
   get connectionTypeCounts(): ConnectionTypeCounts {
@@ -98,56 +99,34 @@ export class RelatedContentManager {
   }
 }
 
-function extractRelatedDois(work: Work | undefined): string[] {
-  if (!work) return []
-  
-  // Check if relatedIdentifiers exists on the work object (even if not in the type)
-  const workWithRelatedIdentifiers = work as any
-  if (!workWithRelatedIdentifiers?.relatedIdentifiers) return []
-  
-  return workWithRelatedIdentifiers.relatedIdentifiers
-    .filter((identifier: any) => identifier.relatedIdentifierType === 'DOI')
-    .map((identifier: any) => doiFromUrl(identifier.relatedIdentifier))
-    .filter((doi): doi is string => !!doi)
-}
-
+/**
+ * @param vars - listing/filter variables from the URL
+ * @param relatedDois - DOIs from the primary work's relatedIdentifiers. The page
+ *   resolves these on the server, so the related queries start right away and
+ *   run once, instead of waiting on (and re-running after) a client lookup.
+ * @param showSankey - whether the primary work is a DMP or project
+ */
 export function useRelatedContentManager(
-  doi: string,
-  vars: QueryVar
+  vars: QueryVar,
+  relatedDois: string[],
+  showSankey: boolean
 ) {
-  // Fetch primary work
-  const doiQuery = useQuery({
-    queryKey: ['doi', doi],
-    queryFn: () => fetchDoi(doi),
-    enabled: !!doi,
-  })
-  
-  const primaryWork = doiQuery.data?.data?.work
-  const relatedDois = extractRelatedDois(primaryWork)
-  
-  // Merge related DOIs with existing variables as uidList
   const varsWithRelatedDois = {
     ...vars,
     uidList: relatedDois
   }
-  
-  // The related DOIs feed into the query keys (and the allRelated/otherRelated
-  // queries), so wait until the primary work has settled. Otherwise every
-  // related query runs once with an empty uidList and again once it arrives.
-  const primaryWorkSettled = doiQuery.isSuccess || doiQuery.isError
-  const relatedQueryOptions = { enabled: primaryWorkSettled }
 
   // Fetch related content
-  const { loading, data, error, facetsLoading } = useDoiRelatedContentQuery(varsWithRelatedDois, relatedQueryOptions)
-  const connectionCounts = useConnectionCounts(varsWithRelatedDois, relatedQueryOptions)
-  
+  const { loading, data, error, facetsLoading } = useDoiRelatedContentQuery(varsWithRelatedDois)
+  const connectionCounts = useConnectionCounts(varsWithRelatedDois)
+
   return new RelatedContentManager(
     varsWithRelatedDois.connectionType,
     data,
-    loading || doiQuery.isLoading,
-    error || doiQuery.error,
+    loading,
+    error,
     facetsLoading,
     connectionCounts,
-    primaryWork
+    showSankey
   )
 }

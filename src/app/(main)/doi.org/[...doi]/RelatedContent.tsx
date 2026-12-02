@@ -21,13 +21,18 @@ function getQueryVariables(doi: string, searchParams: URLSearchParams) {
   return { relatedDoi: doi, ...variables, connectionType }
 }
 
-export default function RelatedContent() {
+interface Props {
+  relatedDois: string[]
+  showSankey: boolean
+}
+
+export default function RelatedContent({ relatedDois, showSankey }: Props) {
   const doiParams = useParams().doi as string[]
   const doi = decodeURIComponent(doiParams.join('/'))
   const searchParams = useSearchParams()
 
   const vars = getQueryVariables(doi, searchParams)
-  const manager = useRelatedContentManager(doi, vars)
+  const manager = useRelatedContentManager(vars, relatedDois, showSankey)
 
   if (manager.isLoading)
     return (
@@ -44,6 +49,15 @@ export default function RelatedContent() {
           message={manager.errorMessage}
         />
       </CommonsLayout>
+    )
+
+  // Until the counts arrive, an empty listing doesn't mean there are no
+  // related works (another connection type may have some).
+  if (!manager.hasAnyRelatedWorks && manager.connectionCountsLoading)
+    return (
+      <Row>
+        <Loading />
+      </Row>
     )
 
   if (!manager.hasData || !manager.hasAnyRelatedWorks)

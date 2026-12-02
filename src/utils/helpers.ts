@@ -84,6 +84,18 @@ export function normalizeRorUrl(rorId: string): string | undefined {
   return undefined
 }
 
+// DOIs listed in the work's relatedIdentifiers (relatedIdentifiers is not on
+// the Work type, but the DOI lookup includes it).
+export function extractRelatedDois(work: WorkMetadata | undefined): string[] {
+  const relatedIdentifiers = (work as any)?.relatedIdentifiers
+  if (!Array.isArray(relatedIdentifiers)) return []
+
+  return relatedIdentifiers
+    .filter((identifier: any) => identifier.relatedIdentifierType === 'DOI')
+    .map((identifier: any) => doiFromUrl(identifier.relatedIdentifier))
+    .filter((doi): doi is string => !!doi)
+}
+
 export function isDMP(work: WorkMetadata) {
   return work.types.resourceTypeGeneral === 'OutputManagementPlan'
 }

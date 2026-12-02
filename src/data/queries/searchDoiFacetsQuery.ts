@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { Works } from 'src/data/types'
-import { appendFacets, buildQuery, type QueryVar, type SearchQueryOptions } from './searchDoiQuery'
+import { appendFacets, buildQuery, type QueryVar } from './searchDoiQuery'
 import { DATACITE_API_URL, DATACITE_API_HEADERS, FACETS } from 'src/data/constants'
 
 
@@ -76,13 +76,14 @@ export async function fetchDoisFacets(variables: QueryVar, facets = FACETS.DEFAU
   return { data }
 }
 
-export function useSearchDoiFacetsQuery(variables: QueryVar, facets = FACETS.DEFAULT, { enabled = true }: SearchQueryOptions = {}) {
+export function useSearchDoiFacetsQuery(variables: QueryVar, facets = FACETS.DEFAULT) {
+  // Facets don't depend on the page or sort order (neither is sent), so keep
+  // them out of the key to avoid refetching when paging or re-sorting.
   // eslint-disable-next-line no-unused-vars
-  const { cursor, ...vars } = variables
+  const { cursor, sort, ...vars } = variables
   const { isPending, data, error } = useQuery({
     queryKey: ['doiSearch', vars, 'facets', facets],
     queryFn: async () => fetchDoisFacets(variables, facets),
-    enabled,
   })
 
   return { loading: isPending, data: data?.data, error }

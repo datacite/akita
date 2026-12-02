@@ -277,16 +277,8 @@ export async function fetchDoisCitations(variables: QueryVar, count?: number) {
 }
 
 
-export interface SearchQueryOptions {
-  enabled?: boolean
-}
-
-export function useSearchDoiQuery(variables: QueryVar, count?: number, { enabled = true }: SearchQueryOptions = {}) {
-  const { isPending, data, error } = useQuery({
-    queryKey: ['doiSearch', variables, count],
-    queryFn: async () => fetchDois(variables, count),
-    enabled,
-  })
+export function useSearchDoiQuery(variables: QueryVar, count?: number) {
+  const { isPending, data, error } = useQuery({ queryKey: ['doiSearch', variables, count], queryFn: async () => fetchDois(variables, count) })
 
   return { loading: isPending, data: data?.data, error }
 }
