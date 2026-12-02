@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DoiNotFoundError, fetchDoi } from './doiQuery'
 
-const DOI = '10.15771/0949-8214_2003_1_1'
+const DOI = '10.5072/akita-doi-query-test'
 
 function work(attributes: Record<string, unknown> = {}) {
   return {
@@ -15,12 +15,12 @@ function work(attributes: Record<string, unknown> = {}) {
       subjects: [],
       ...attributes
     },
-    relationships: { client: { data: { id: 'dxdt.vuxyfx', type: 'clients' } } }
+    relationships: { client: { data: { id: 'datacite.test', type: 'clients' } } }
   }
 }
 
 const included = [
-  { id: 'dxdt.vuxyfx', type: 'clients', attributes: { name: 'A repository' } }
+  { id: 'datacite.test', type: 'clients', attributes: { name: 'A repository' } }
 ]
 
 function jsonResponse(body: unknown, status = 200) {
@@ -52,7 +52,18 @@ describe('fetchDoi', () => {
     expect(data?.work.doi).toBe(DOI)
     // the direct endpoint omits `agency`; it only serves DataCite DOIs
     expect(data?.work.registrationAgency).toEqual({ id: 'datacite', name: 'DataCite' })
-    expect(data?.work.repository).toEqual({ id: 'dxdt.vuxyfx', name: 'A repository' })
+    expect(data?.work.repository).toEqual({ id: 'datacite.test', name: 'A repository' })
+  })
+
+  it('encodes reserved URL characters in the direct lookup path', async () => {
+    const fetchMock = mockFetch(jsonResponse({ data: work(), included }))
+
+    await fetchDoi('10.5072/akita#1')
+
+    const url = new URL(fetchMock.mock.calls[0][0])
+    // without encoding, `#1` would become a URL fragment and be dropped
+    expect(url.pathname).toBe('/dois/10.5072/akita%231')
+    expect(url.hash).toBe('')
   })
 
   it('falls back to the uid search when the direct lookup misses', async () => {
