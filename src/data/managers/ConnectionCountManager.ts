@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
-import { useSearchDoiQuery, QueryVar, fetchDois } from 'src/data/queries/searchDoiQuery'
+import { useSearchDoiQuery, QueryVar, fetchDois, SearchQueryOptions } from 'src/data/queries/searchDoiQuery'
 import { ConnectionTypeCounts } from '../types'
 import { CONNECTION_TYPES } from './ConnectionTypeManager'
 
@@ -7,9 +7,10 @@ import { CONNECTION_TYPES } from './ConnectionTypeManager'
  * Hook to fetch counts for all connection types using count-only queries.
  * Each query uses page[size]=0 to fetch only total counts without actual work data.
  * @param vars - Query variables to use for all connection type queries
+ * @param options.enabled - When false, no requests are made (queries stay pending)
  * @returns Object with counts, loading state, and any errors
  */
-export function useConnectionCounts(vars: QueryVar): {
+export function useConnectionCounts(vars: QueryVar, { enabled = true }: SearchQueryOptions = {}): {
   counts: ConnectionTypeCounts
   isLoading: boolean
   isError: boolean
@@ -24,6 +25,7 @@ export function useConnectionCounts(vars: QueryVar): {
         return result.data?.works?.totalCount ?? 0
       },
       staleTime: 5 * 60 * 1000, // 5 minutes
+      enabled,
     }
   })
 

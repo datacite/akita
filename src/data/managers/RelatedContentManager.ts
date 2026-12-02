@@ -131,9 +131,15 @@ export function useRelatedContentManager(
     uidList: relatedDois
   }
   
+  // The related DOIs feed into the query keys (and the allRelated/otherRelated
+  // queries), so wait until the primary work has settled. Otherwise every
+  // related query runs once with an empty uidList and again once it arrives.
+  const primaryWorkSettled = doiQuery.isSuccess || doiQuery.isError
+  const relatedQueryOptions = { enabled: primaryWorkSettled }
+
   // Fetch related content
-  const { loading, data, error, facetsLoading } = useDoiRelatedContentQuery(varsWithRelatedDois)
-  const connectionCounts = useConnectionCounts(varsWithRelatedDois)
+  const { loading, data, error, facetsLoading } = useDoiRelatedContentQuery(varsWithRelatedDois, relatedQueryOptions)
+  const connectionCounts = useConnectionCounts(varsWithRelatedDois, relatedQueryOptions)
   
   return new RelatedContentManager(
     varsWithRelatedDois.connectionType,
