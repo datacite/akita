@@ -2,6 +2,7 @@ import { Facet, PageInfo } from 'src/data/types'
 import { RORV2Client, RORV2SearchParams, RORV2Organization, RORV2SearchResponse, RORFacet } from 'src/data/clients/ror-v2-client'
 import { titleCase, getCountryName, cursorToPage } from 'src/utils/helpers'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { browserGcTime } from 'src/data/queries/gcTime'
 
 
 const rorClient = new RORV2Client()
@@ -21,7 +22,7 @@ export function useProvidersMap() {
     queryKey: rorKeys.providers(),
     queryFn: async () => fetchRelatedProvidersMap(),
     staleTime: KEEP_TIME,
-    gcTime: KEEP_TIME,
+    gcTime: browserGcTime(KEEP_TIME),
   });
 }
 
@@ -47,7 +48,7 @@ export function useRORSearch(params: QueryVar = {}) {
       !providersQuery.isLoading
     ),
     staleTime: 1 * 60 * 1000,
-    gcTime: 1 * 60 * 1000,
+    gcTime: browserGcTime(1 * 60 * 1000),
   });
   return {
     loading: providersQuery.isLoading || searchQuery.isPending,
@@ -85,7 +86,7 @@ export function useROROrganization(id: string): ROROrganizationResult {
     },
     enabled: Boolean(id && !providersQuery.isLoading),
     staleTime: 1 * 60 * 1000, // 1 minute
-    gcTime: 1 * 60 * 1000,
+    gcTime: browserGcTime(1 * 60 * 1000),
     initialData: () => {
       const queryCache = queryClient.getQueriesData<QueryData>({
         queryKey: ['ror', 'search']
