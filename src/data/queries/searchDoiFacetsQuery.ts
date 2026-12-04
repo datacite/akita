@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import type { Works } from 'src/data/types'
 import { appendFacets, buildQuery, type QueryVar } from './searchDoiQuery'
 import { DATACITE_API_URL, DATACITE_API_HEADERS, FACETS } from 'src/data/constants'
@@ -79,12 +79,40 @@ export async function fetchDoisFacets(variables: QueryVar, facets = FACETS.DEFAU
 export function useSearchDoiFacetsQuery(variables: QueryVar, facets = FACETS.DEFAULT) {
   // eslint-disable-next-line no-unused-vars
   const { cursor, ...vars } = variables
-  const { isPending, data, error } = useQuery({
+  const result = useQuery({
     queryKey: ['doiSearch', vars, 'facets', facets],
     queryFn: async () => fetchDoisFacets(variables, facets),
   })
+  const status = toFacetsStatus(result)
 
-  return { loading: isPending, data: data?.data, error }
+  return { loading: result.isPending, data: result.data?.data, error: status.error, status }
+}
+
+export interface FacetsStatus {
+  // Set when the request failed and there is no data to show.
+  error: Error | null
+  // A retry after a failure is in flight.
+  retrying: boolean
+  retry: () => void
+}
+
+export function toFacetsStatus(result: Pick<UseQueryResult<unknown, Error>, 'data' | 'error' | 'fetchStatus' | 'errorUpdateCount' | 'refetch'>): FacetsStatus {
+  const { data, error, fetchStatus, errorUpdateCount, refetch } = result
+  return {
+    // A failed background refetch keeps the previous (still valid) data for
+    // this key, so only report an error when there is nothing to show.
+    error: data === undefined ? error : null,
+    // Refetching an errored query with no data clears the error and goes back
+    // to pending; errorUpdateCount remembers that it had failed.
+    retrying: data === undefined && !error && fetchStatus !== 'idle' && errorUpdateCount > 0,
+    retry: () => { void refetch() },
+  }
+}
+
+// The facet data is missing because the request failed (or is being retried
+// after failing); the rest of the page can still render.
+export function facetsUnavailable(status: FacetsStatus | undefined): boolean {
+  return !!status && (!!status.error || status.retrying)
 }
 
 

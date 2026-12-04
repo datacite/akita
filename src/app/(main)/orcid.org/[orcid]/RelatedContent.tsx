@@ -31,7 +31,7 @@ export default function RelatedContent(props: Props) {
 
   const vars = { userId: orcid, ...variables }
 
-  const { loading, data, error } = usePersonRelatedContentQuery(vars)
+  const { loading, data, error, facetsStatus } = usePersonRelatedContentQuery(vars)
 
   if (isBot) return null
 
@@ -79,6 +79,7 @@ export default function RelatedContent(props: Props) {
       <WorksListing
         works={relatedWorks}
         loading={loading}
+        facetsStatus={facetsStatus}
         showAnalytics={true}
         showClaimStatus={true}
         hasPagination={relatedWorks.totalCount > 25}
