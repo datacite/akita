@@ -3,7 +3,6 @@ import { Metadata } from 'next'
 import { truncate } from 'src/utils/helpers'
 
 import { getDoi } from 'src/data/queries/doiQuery'
-import RelatedContent from './RelatedContent'
 import { COMMONS_URL, LOGO_URL } from 'src/data/constants'
 
 
@@ -62,14 +61,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   }
 }
 
-export default async function Page() {
-
-  // Redirect handling moved to layout.tsx
-  // Content rendering moved to layout.tsx
-  // RelatedAggregateGraph moved to layout.tsx
-  // Script tag moved to layout.tsx
-
-  return (
-    <RelatedContent />
-  )
+export default function Page() {
+  // Everything renders from layout.tsx: redirects, Content, the related-works
+  // graph and listing, and the schema.org script. The layout is not re-run on
+  // search-param navigation (sorting, paging), so RelatedContent gets the
+  // primary work's related DOIs from the layout's single DOI lookup.
+  return null
 }

@@ -200,7 +200,9 @@ function buildDoiSearchParams(variables: QueryVar, count?: number): URLSearchPar
     include_other_registration_agencies: 'true'
   })
 
-  if (count) searchParams.append('page[size]', count.toString())
+  // `count` may be 0 for count-only requests, so check for undefined rather
+  // than truthiness; otherwise page[size]=0 is dropped and a full page is fetched.
+  if (count !== undefined) searchParams.append('page[size]', count.toString())
 
   searchParams.append('page[number]', variables.cursor || '1')
   // Default to 'relevance' if sort is missing or invalid

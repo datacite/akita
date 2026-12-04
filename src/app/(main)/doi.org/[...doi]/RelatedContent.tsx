@@ -12,22 +12,30 @@ import WorksListing, { SortBy } from 'src/components/WorksListing/WorksListing'
 import SearchBox from 'src/components/SearchBox/SearchBox'
 import mapSearchparams from './mapSearchParams'
 import { useRelatedContentManager } from 'src/data/managers/RelatedContentManager'
+import { getValidConnectionType } from 'src/data/managers/ConnectionTypeManager'
 import CommonsLayout from 'src/components/CommonsLayout/CommonsLayout'
 
 function getQueryVariables(doi: string, searchParams: URLSearchParams) {
   const { variables, connectionType } = mapSearchparams(
     Object.fromEntries(searchParams.entries()) as any
   )
-  return { relatedDoi: doi, ...variables, connectionType }
+  // Normalize before it reaches the query: an unknown type would otherwise
+  // build a query without the DOI relationship clause.
+  return { relatedDoi: doi, ...variables, connectionType: getValidConnectionType(connectionType) }
 }
 
-export default function RelatedContent() {
+interface Props {
+  relatedDois: string[]
+  showSankey: boolean
+}
+
+export default function RelatedContent({ relatedDois, showSankey }: Props) {
   const doiParams = useParams().doi as string[]
   const doi = decodeURIComponent(doiParams.join('/'))
   const searchParams = useSearchParams()
 
   const vars = getQueryVariables(doi, searchParams)
-  const manager = useRelatedContentManager(doi, vars)
+  const manager = useRelatedContentManager(vars, relatedDois, showSankey)
 
   if (manager.isLoading)
     return (
@@ -44,6 +52,15 @@ export default function RelatedContent() {
           message={manager.errorMessage}
         />
       </CommonsLayout>
+    )
+
+  // An empty listing for one connection type doesn't mean there are no related
+  // works; wait for the allRelated count to say.
+  if (manager.relatedWorksUnknown)
+    return (
+      <Row>
+        <Loading />
+      </Row>
     )
 
   if (!manager.hasData || !manager.hasAnyRelatedWorks)

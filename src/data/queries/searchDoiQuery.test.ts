@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { appendFacets, buildQuery, type QueryVar } from './searchDoiQuery'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { appendFacets, buildQuery, fetchDois, type QueryVar } from './searchDoiQuery'
 
 const DOI = '10.5281/zenodo.123'
 const ROR = 'https://ror.org/021nxhr62'
@@ -149,5 +149,34 @@ describe('appendFacets', () => {
       'funded-by': '021nxhr62',
       'include-funder-child-organizations': 'true',
     })
+  })
+})
+
+describe('fetchDois page size', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  async function requestedPageSize(count?: number): Promise<string | null> {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: [], included: [], meta: { total: 7 }, links: { self: '' } }), { status: 200 })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await fetchDois({ relatedDoi: DOI }, count)
+
+    return new URL(fetchMock.mock.calls[0][0]).searchParams.get('page[size]')
+  }
+
+  it('sends page[size]=0 for count-only requests', async () => {
+    expect(await requestedPageSize(0)).toBe('0')
+  })
+
+  it('sends the requested page size', async () => {
+    expect(await requestedPageSize(200)).toBe('200')
+  })
+
+  it('omits page[size] when no count is given', async () => {
+    expect(await requestedPageSize()).toBeNull()
   })
 })
