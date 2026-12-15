@@ -1,3 +1,4 @@
+import type { FacetsStatus } from 'src/data/queries/searchDoiFacetsQuery'
 import { PaginationManager } from './PaginationManager'
 import { EMPTY_WORKS } from './ConnectionTypeManager'
 import { useOrganizationConnectionCounts } from './OrganizationConnectionCountManager'
@@ -64,6 +65,7 @@ export class OrganizationRelatedContentManager {
   private readonly organizationCounts: ExternalOrganizationCounts | undefined
   private readonly paginationManager: PaginationManager
   private readonly works: Works
+  private readonly facetsStat: FacetsStatus | undefined
 
   constructor(
     organizationRelationType: string | undefined,
@@ -71,7 +73,8 @@ export class OrganizationRelatedContentManager {
     loading: boolean,
     error: Error | undefined | null,
     facetsLoading: boolean,
-    organizationCounts?: ExternalOrganizationCounts
+    organizationCounts?: ExternalOrganizationCounts,
+    facetsStatus?: FacetsStatus
   ) {
     this.data = data
     this.loading = loading
@@ -79,6 +82,7 @@ export class OrganizationRelatedContentManager {
     this.organizationRelationType = getValidOrganizationRelationType(organizationRelationType)
     this.facetsLoading = facetsLoading
     this.organizationCounts = organizationCounts
+    this.facetsStat = facetsStatus
     this.works = data?.organization?.works ?? EMPTY_WORKS
     this.paginationManager = new PaginationManager(this.works)
   }
@@ -89,6 +93,10 @@ export class OrganizationRelatedContentManager {
 
   get facetsAreLoading(): boolean {
     return this.facetsLoading
+  }
+
+  get facetsStatus(): FacetsStatus | undefined {
+    return this.facetsStat
   }
 
   get hasError(): boolean {
@@ -131,7 +139,7 @@ export class OrganizationRelatedContentManager {
 }
 
 export function useOrganizationRelatedContentManager(vars: QueryVar) {
-  const { loading, data, error, facetsLoading } = useOrganizationRelatedContentQuery(vars)
+  const { loading, data, error, facetsLoading, facetsStatus } = useOrganizationRelatedContentQuery(vars)
   const organizationCounts = useOrganizationConnectionCounts(vars)
   const organizationRelationType = vars.organizationRelationType
   return new OrganizationRelatedContentManager(
@@ -144,6 +152,7 @@ export function useOrganizationRelatedContentManager(vars: QueryVar) {
       counts: organizationCounts.counts,
       isLoading: organizationCounts.isLoading,
       isError: organizationCounts.isError
-    }
+    },
+    facetsStatus
   )
 }
