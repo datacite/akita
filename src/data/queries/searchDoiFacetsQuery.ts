@@ -55,10 +55,11 @@ function convertToQueryData(json: any): QueryData {
   }
 }
 
-export async function fetchDoisFacets(variables: QueryVar, facets = FACETS.DEFAULT) {
+export async function fetchDoisFacets(variables: QueryVar, facets = FACETS.DEFAULT, signal?: AbortSignal) {
   const options = {
     method: 'GET',
-    headers: { ...DATACITE_API_HEADERS, accept: 'application/vnd.api+json' }
+    headers: { ...DATACITE_API_HEADERS, accept: 'application/vnd.api+json' },
+    signal
   }
   const searchParams = buildDoiSearchParams(variables, facets)
 

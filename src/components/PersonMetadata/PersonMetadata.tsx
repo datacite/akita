@@ -102,6 +102,13 @@ const PersonMetadata: React.FunctionComponent<Props> = ({ metadata, url }) => {
         />
       </Col></Row>
     }
+    {metadata.metricsUnavailable && onPersonPage() &&
+      <Row><Col>
+        <Alert variant="warning" className="small py-2" role="status">
+          Works and usage metrics couldn&apos;t be loaded. Reload the page to try again.
+        </Alert>
+      </Col></Row>
+    }
     {metadata.description && <Row><Col className="description biography">{metadata.description}</Col></Row>}
     {metadata.links && metadata.identifiers && (
       <>

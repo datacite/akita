@@ -1,10 +1,11 @@
+import { cache } from 'react'
 import { Person } from 'src/data/types'
 import type { QueryData as Facets } from 'src/data/queries/searchDoiFacetsQuery'
 import { buildPersonName, getCountryName, getDateFromParts, normalizeRorUrl } from 'src/utils/helpers'
 import { fetchDoisFacets } from './searchDoiFacetsQuery'
 import { FACETS, ORCID_API_URL } from 'src/data/constants'
 
-function convertToQueryData(id: string, jsonPerson: any, jsonEmployments: any, facets: Facets): QueryData {
+function convertToQueryData(id: string, jsonPerson: any, jsonEmployments: any, facets: Facets | undefined): QueryData {
   const givenName = jsonPerson.name['given-names']?.value || ''
   const familyName = jsonPerson.name['family-name']?.value || ''
   const alternateName = jsonPerson['other-names']['other-name'].map(n => n.content)
@@ -61,21 +62,38 @@ function convertToQueryData(id: string, jsonPerson: any, jsonEmployments: any, f
       givenName,
       familyName,
       alternateName,
-      citationCount: facets.works.citationCount || 0,
-      viewCount: facets.works.viewCount || 0,
-      downloadCount: facets.works.downloadCount || 0,
+      citationCount: facets?.works.citationCount || 0,
+      viewCount: facets?.works.viewCount || 0,
+      downloadCount: facets?.works.downloadCount || 0,
+      metricsUnavailable: !facets,
       employment,
       totalWorks: {
-        totalCount: facets.works.totalCount,
-        totalContentUrl: facets.works.totalContentUrl || 0,
-        totalOpenLicenses: facets.works.totalOpenLicenses || 0,
-        openLicenseResourceTypes: facets.works.openLicenseResourceTypes || []
+        totalCount: facets?.works.totalCount || 0,
+        totalContentUrl: facets?.works.totalContentUrl || 0,
+        totalOpenLicenses: facets?.works.totalOpenLicenses || 0,
+        openLicenseResourceTypes: facets?.works.openLicenseResourceTypes || []
       }
     } as any
   }
 }
 
-export async function fetchPerson(id: string) {
+// The profile's DataCite metrics are optional, so a slow DataCite response
+// shouldn't hold up the ORCID profile for long.
+export const PERSON_METRICS_TIMEOUT_MS = 5000
+
+// Resolves to undefined if the metrics fail or take longer than timeoutMs.
+// Races a deadline as well as aborting: Next.js's patched fetch can wait on its
+// data cache before it observes the signal.
+function fetchOptionalMetrics(id: string, timeoutMs: number) {
+  const signal = AbortSignal.timeout(timeoutMs)
+  const deadline = new Promise<undefined>((resolve) => {
+    signal.addEventListener('abort', () => resolve(undefined), { once: true })
+  })
+  const metrics = fetchDoisFacets({ userId: id }, FACETS.METRICS, signal).catch(() => undefined)
+  return Promise.race([metrics, deadline])
+}
+
+export async function fetchPerson(id: string, { metricsTimeoutMs = PERSON_METRICS_TIMEOUT_MS } = {}) {
   try {
     const options = {
       method: 'GET',
@@ -85,7 +103,9 @@ export async function fetchPerson(id: string) {
     const [person, employments, facets] = await Promise.all([
       fetch(`${ORCID_API_URL}/${id}/person`, options),
       fetch(`${ORCID_API_URL}/${id}/employments`, options),
-      fetchDoisFacets({ userId: id }, FACETS.METRICS)
+      // Optional: a failed or slow DataCite metrics request must not turn a
+      // valid ORCID profile into an error or a 404.
+      fetchOptionalMetrics(id, metricsTimeoutMs)
     ])
 
 
@@ -93,13 +113,18 @@ export async function fetchPerson(id: string) {
     const jsonEmployments = await employments.json()
 
 
-    const data = convertToQueryData(id, jsonPerson, jsonEmployments, facets.data)
+    const data = convertToQueryData(id, jsonPerson, jsonEmployments, facets?.data)
 
     return { data }
   } catch (error) {
     return { error }
   }
 }
+
+// For server components: generateMetadata and the profile share one lookup
+// per request (the abort signal opts the metrics fetch out of Next.js's own
+// request memoization).
+export const getPerson = cache((id: string) => fetchPerson(id))
 
 export interface QueryData {
   person: Person

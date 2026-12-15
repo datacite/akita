@@ -3,7 +3,7 @@ import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { truncate } from 'src/utils/helpers'
 
-import { fetchPerson } from 'src/data/queries/personQuery'
+import { getPerson } from 'src/data/queries/personQuery'
 import RelatedContent from './RelatedContent'
 import { COMMONS_URL, LOGO_URL } from 'src/data/constants'
 
@@ -19,7 +19,7 @@ interface Props {
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
   try {
-    const { data, error } = await fetchPerson(params.orcid)
+    const { data, error } = await getPerson(params.orcid)
     if (!data || error) notFound()
 
     const person = data.person
