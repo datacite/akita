@@ -54,7 +54,7 @@
     "react-is": "^19.2.8",
     "react-vega": "^7.6.0",
     "recharts": "^3.10.1",
-    "sanitize-html": "^2.18.1",
+    "sanitize-html": "^2.18.2",
     "sass": "^1.49.0",
     "swr": "^0.3.2",
     "vega": "^6.2.0",
